@@ -2,6 +2,7 @@ const axios = require("axios");
 const { generateRandomCode } = require("../utils/randomCode");
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const GEMINI_PROMPT_MODEL = process.env.GEMINI_PROMPT_MODEL || "gemini-3.8-flash";
 
 async function generateFixPrompt(vulnerabilities) {
   const tempuuid = generateRandomCode({
@@ -78,7 +79,7 @@ The prompt should generate commands like:
 The output should be a complete, copy-pasteable prompt for Gemini CLI that guarantees dependency upgrades happen and code is safely refactored on a new branch.`;
 
   const response = await axios.post(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_PROMPT_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
     {
       contents: [
         {

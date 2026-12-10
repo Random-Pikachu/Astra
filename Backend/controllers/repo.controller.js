@@ -79,7 +79,9 @@ exports.viewReposStats = async (req, res) => {
                 if (dependency && Array.isArray(dependency.vulnerabilities)) {
                     totalVulnerabilities += dependency.vulnerabilities.length;
                     dependency.vulnerabilities.forEach(vuln => {
-                        const sev = (vuln.severity || '').toLowerCase();
+                        let sev = (vuln.severity || '').toLowerCase();
+                        // OSV/GitHub advisories use "MODERATE"; the rest of the app treats it as medium
+                        if (sev === 'moderate') sev = 'medium';
                         if (severityCounts.hasOwnProperty(sev)) {
                             severityCounts[sev]++;
                         } else {

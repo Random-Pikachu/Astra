@@ -88,7 +88,14 @@ MAIL_FROM="Astra <no-reply@example.com>"
 
 # Gemini
 GEMINI_API_KEY = 
+# Optional: override the Gemini models (older models get retired by Google)
+GEMINI_PROMPT_MODEL=gemini-3.8-flash
+GEMINI_CLI_MODEL=gemini-3.8-flash
 ```
+
+Notes:
+- The backend passes `GEMINI_API_KEY` to the Gemini CLI when it runs a fix, so the CLI authenticates with the key; no separate `gemini` login is needed.
+- MongoDB can be local (as above) or Atlas; the backend logs whether the connection succeeded.
 
 Create a .env file in `Frontend/`:
 ```bash

@@ -3,7 +3,7 @@ const { extractEvents } = require('./progressParser');
 
 function runGeminiPrompt(repoPath, prompt, opts = {}) {
   const { io, channelId = 'fix', model: modelOverride } = opts;
-  const model = modelOverride || "gemini-2.5-flash";
+  const model = modelOverride || process.env.GEMINI_CLI_MODEL || "gemini-3.8-flash";
   const emit = (type, message, meta) => {
     try {
       if (io) {
@@ -21,7 +21,7 @@ function runGeminiPrompt(repoPath, prompt, opts = {}) {
     const isWin = process.platform === "win32";
     const geminiCmd = isWin ? "gemini.cmd" : "gemini";
 
-    // 👇 Use --apply to allow edits directly
+    // Use --apply to allow edits directly
     const args = ["-m", model, "-y"];
 
     emit('start', `Starting fixes in ${repoPath}`);
@@ -29,7 +29,7 @@ function runGeminiPrompt(repoPath, prompt, opts = {}) {
     const child = spawn(geminiCmd, args, {
       shell: true,
       env: process.env,
-      cwd: repoPath, // run in repo folder
+      cwd: repoPath,
     });
 
     let out = "";
