@@ -3,7 +3,8 @@ const { extractEvents } = require('./progressParser');
 
 function runGeminiPrompt(repoPath, prompt, opts = {}) {
   const { io, channelId = 'fix', model: modelOverride } = opts;
-  const model = modelOverride || process.env.GEMINI_CLI_MODEL || "gemini-3.8-flash";
+  // flash-lite: faster per fix and has its own (larger) free-tier quota
+  const model = modelOverride || process.env.GEMINI_CLI_MODEL || "gemini-3.5-flash-lite";
   const emit = (type, message, meta) => {
     try {
       if (io) {
@@ -67,6 +68,15 @@ function runGeminiPrompt(repoPath, prompt, opts = {}) {
         return reject(new Error(msg));
       }
       const final = out.trim();
+      // The CLI exits 0 even when every API call failed (e.g. quota exhausted),
+      // so treat "no output + API error" as a failure instead of a silent success.
+      if (!final && /Error when talking to Gemini API|RESOURCE_EXHAUSTED|status: 429/.test(err)) {
+        const msg = /RESOURCE_EXHAUSTED|429/.test(err)
+          ? `Gemini quota exceeded for model ${model}. Try later or set GEMINI_CLI_MODEL to another model.`
+          : 'Gemini CLI could not reach the Gemini API.';
+        emit('error', msg);
+        return reject(new Error(msg));
+      }
       emit('complete', 'Gemini finished successfully');
       resolve(final);
     });

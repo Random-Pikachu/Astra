@@ -95,8 +95,8 @@ const DependencyDetails: React.FC = () => {
       // Kick-off the fix job; backend will stream via socket using channelId
       await apiService.fixVulnerabilities(dependencyCode, channelId);
     } catch (error) {
-      setError('Failed to start fix job. Please try again.');
-      setIsConsoleOpen(false);
+      // Keep the console open: the backend streams the actual error into it.
+      // (Setting `error` here would replace the whole page and unmount the console.)
     } finally {
       setIsFixing(false);
     }

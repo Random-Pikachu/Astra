@@ -2,7 +2,9 @@ const axios = require("axios");
 const { generateRandomCode } = require("../utils/randomCode");
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_PROMPT_MODEL = process.env.GEMINI_PROMPT_MODEL || "gemini-3.8-flash";
+// Writing the fix prompt is a simple task: the lite model is ~15x faster and less often overloaded
+const GEMINI_PROMPT_MODEL = process.env.GEMINI_PROMPT_MODEL || "gemini-3.5-flash-lite";
+const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.8-flash";
 
 async function generateFixPrompt(vulnerabilities) {
   const tempuuid = generateRandomCode({
@@ -78,23 +80,31 @@ The prompt should generate commands like:
 
 The output should be a complete, copy-pasteable prompt for Gemini CLI that guarantees dependency upgrades happen and code is safely refactored on a new branch.`;
 
-  const response = await axios.post(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_PROMPT_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
-    {
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: prompt }],
-        },
-      ],
-    },
-    {
-      headers: { "Content-Type": "application/json" },
-    }
+  // Gemini intermittently returns 503 (overloaded) or 429 (rate limit).
+  // Retry with backoff, then fall back to a second model before giving up.
+  const models = [GEMINI_PROMPT_MODEL, GEMINI_FALLBACK_MODEL].filter(
+    (m, i, arr) => m && arr.indexOf(m) === i
   );
-
-  const data = response.data;
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || "No suggestion generated";
+  let lastError;
+  for (const model of models) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const response = await axios.post(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
+          { contents: [{ role: "user", parts: [{ text: prompt }] }] },
+          { headers: { "Content-Type": "application/json" } }
+        );
+        const data = response.data;
+        return data.candidates?.[0]?.content?.parts?.[0]?.text || "No suggestion generated";
+      } catch (err) {
+        lastError = err;
+        const status = err.response?.status;
+        if (status !== 503 && status !== 429) throw err; // not transient
+        await new Promise((r) => setTimeout(r, 1000 * 2 ** (attempt - 1)));
+      }
+    }
+  }
+  throw lastError;
 }
 
 module.exports = { generateFixPrompt };
